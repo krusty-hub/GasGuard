@@ -15,17 +15,17 @@
 `0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61`
 
 ## Control Transaction (Account B)
-- **TX Hash**: `0x62ad4c3e4e98eeefdf44c020b8924b72daf4628ae45158a72a0191afe8717fee`
-- **Explorer**: https://atlantic.pharosscan.xyz/tx/0x62ad4c3e4e98eeefdf44c020b8924b72daf4628ae45158a72a0191afe8717fee
+- **TX Hash**: `0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f`
+- **Explorer**: https://atlantic.pharosscan.xyz/tx/0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f
 - **Result**: `status = 0x1` (success). Account B balance `0.019979 PROS` before and after (`0` gas paid by B).
 
 ## Boundary 1 (on-chain): Approved call whose target reverts still consumes quota (Account A)
 - **Sponsor**: `ChallengeSponsor` `0xfa219F1493D5ee63cEbC266327E40F0A299D431B`
 - **Target**: `ReferenceApp.run(0)` (reverts with `ZeroInput()`)
 - **Preflight `willPay`**: `true`
-- **TX Hash**: `0x18b9c15e8582d22d6e14c1efef1462fbcc21a67ac3fcd27dcae70a0c1df00683`
-- **Explorer**: https://atlantic.pharosscan.xyz/tx/0x18b9c15e8582d22d6e14c1efef1462fbcc21a67ac3fcd27dcae70a0c1df00683
-- **Result**: `status = 0x0`, Account A paid `0` PROS. `remainingBudgetWei` for A went from `20000000000000000` (block `34309327`) to `18800000000000000` (block `34309336`), so the sponsor approved, the target reverted, and quota was still spent.
+- **TX Hash**: `0xd79277e732d0dd2a6fbeae505f1efb93732a5de59b48391132c46a04e1946759`
+- **Explorer**: https://atlantic.pharosscan.xyz/tx/0xd79277e732d0dd2a6fbeae505f1efb93732a5de59b48391132c46a04e1946759
+- **Result**: `status = 0x0`, Account A paid `0` PROS. `remainingBudgetWei` for A went from `18800000000000000` (block `34311214`) to `17600000000000000` (block `34311224`), so the sponsor approved, the target reverted, and quota was still spent.
 
 ## Boundary 2 (preflight, own policy): exact-edge decisions on GasGuardPolicy
 Reproduce with `npm run verify:preflight`. Result is stored in `verification.json` under `preflightBoundaries`.
@@ -44,8 +44,8 @@ Verified against deployed `GasGuardPolicy` at `0x8331E2021FE1E70855A6B58cb0804F4
 ## Supplementary: zero-budget decline (Account C, `ChallengeSponsor`)
 - **Account C**: `remainingBudgetWei = 0`
 - **Preflight `willPay`**: `false`
-- **TX Hash**: `0xef81a7bfa1a3e81d321b763de6d729993aade59f180f96294d9e90c3b003e189`
-- **Explorer**: https://atlantic.pharosscan.xyz/tx/0xef81a7bfa1a3e81d321b763de6d729993aade59f180f96294d9e90c3b003e189
+- **TX Hash**: `0x514c94ebc7568ad129bc6262666d5f48ce6e238c64ceebd6bcc57880821c8361`
+- **Explorer**: https://atlantic.pharosscan.xyz/tx/0x514c94ebc7568ad129bc6262666d5f48ce6e238c64ceebd6bcc57880821c8361
 - **Result**: `status = 0x0` (declined), Account C paid `0.000028612 PROS` gas.
 
 ## Fee attribution
