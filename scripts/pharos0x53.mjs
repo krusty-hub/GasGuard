@@ -1,10 +1,15 @@
+import "dotenv/config";
 import { ethers } from "ethers";
 
 export const TX_TYPE = 0x53;
 export const CHAIN_ID = 688689n;
-export const SPONSOR_REGISTRY = "0x6971878d08a820dcd2ac83a879752788ade4f6c5";
-export const CHALLENGE_SPONSOR = "0xfa219F1493D5ee63cEbC266327E40F0A299D431B";
-export const REFERENCE_APP = "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983";
+// Defaults are the public Atlantic challenge contracts; override via .env for other deployments.
+export const SPONSOR_REGISTRY =
+  process.env.SPONSOR_REGISTRY || "0x6971878d08a820dcd2ac83a879752788ade4f6c5";
+export const CHALLENGE_SPONSOR =
+  process.env.PHAROS_CHALLENGE_SPONSOR || "0xfa219F1493D5ee63cEbC266327E40F0A299D431B";
+export const REFERENCE_APP =
+  process.env.PHAROS_REFERENCE_APP || "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983";
 export const EXPLORER_TX_BASE = "https://atlantic.pharosscan.xyz/tx/";
 
 const rlpUint = (v) => (BigInt(v) === 0n ? "0x" : ethers.toBeHex(BigInt(v)));

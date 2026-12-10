@@ -10,11 +10,18 @@ import {ISponsorRegistry} from "./ISponsorRegistry.sol";
 /**
  * @title GasGuardPolicy
  * @notice Programmable, parallel-safe ISponsor policy contract for Pharos Atlantic (type 0x53).
- * @dev Enforces per-sender quotas, sharded global budget caps, minimum SponsorRegistry reserve,
- *      target+selector allowlists, blocklist, and emergency pause without serializing willPay().
+ * @dev Enforces per-sender quotas, per-shard budget caps, target+selector allowlists, blocklist,
+ *      call-count bound and emergency pause. Follows the Atlantic policy rules: willPay() is
+ *      deterministic (no timestamp/number/blockhash), makes NO external calls, and only writes
+ *      per-sender slots plus one of NUM_SHARDS shard slots.
+ *
+ *      Pool health (SponsorRegistry locked balance vs. a reserve floor) is intentionally NOT checked
+ *      inside willPay() because reading another contract is an external call. Use poolStatus() from
+ *      off-chain preflight / monitoring instead.
  */
 contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
-    uint256 public constant NUM_BUCKETS = 16;
+    uint256 public constant NUM_SHARDS = 16;
+    uint256 public constant MAX_CALLS = 8;
 
     ISponsorRegistry public immutable registry;
 
@@ -23,13 +30,13 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
 
     uint64 public maxCountPerSender;
     uint256 public maxGasBudgetPerSender;
-    uint256 public globalBucketBudgetCap;
+    uint256 public shardBudgetCap;
     uint256 public minimumPoolReserve;
     uint64 public maxGasLimitPerTx;
 
     mapping(uint256 epoch => mapping(address sender => uint64)) public usedCount;
     mapping(uint256 epoch => mapping(address sender => uint256)) public usedGasBudget;
-    mapping(uint256 epoch => mapping(uint256 bucket => uint256)) public bucketGasBudget;
+    mapping(uint256 epoch => mapping(uint256 shard => uint256)) public shardGasBudget;
 
     mapping(address target => mapping(bytes4 selector => bool)) public allowedTargets;
     mapping(address sender => bool) public blocked;
@@ -46,7 +53,7 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
     event QuotaConfigUpdated(
         uint64 maxCountPerSender,
         uint256 maxGasBudgetPerSender,
-        uint256 globalBucketBudgetCap,
+        uint256 shardBudgetCap,
         uint256 minimumPoolReserve,
         uint64 maxGasLimitPerTx
     );
@@ -65,15 +72,15 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
      * @param _registry Address of Pharos SponsorRegistry.
      * @param _maxCountPerSender Max sponsored txs per sender per epoch (0 = unlimited).
      * @param _maxGasBudgetPerSender Max worst-case wei per sender per epoch (0 = unlimited).
-     * @param _globalBucketBudgetCap Max worst-case wei per shard bucket per epoch (0 = unlimited).
-     * @param _minimumPoolReserve Minimum locked balance required in SponsorRegistry (0 = no floor).
+     * @param _shardBudgetCap Max worst-case wei per shard (sender address mod NUM_SHARDS) per epoch (0 = unlimited).
+     * @param _minimumPoolReserve Reserve floor used by poolStatus() (off-chain health signal; not enforced in willPay).
      * @param _maxGasLimitPerTx Max gasLimit allowed per sponsored tx (0 = unlimited).
      */
     constructor(
         address _registry,
         uint64 _maxCountPerSender,
         uint256 _maxGasBudgetPerSender,
-        uint256 _globalBucketBudgetCap,
+        uint256 _shardBudgetCap,
         uint256 _minimumPoolReserve,
         uint64 _maxGasLimitPerTx
     ) Ownable(msg.sender) {
@@ -81,7 +88,7 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
         registry = ISponsorRegistry(_registry);
         maxCountPerSender = _maxCountPerSender;
         maxGasBudgetPerSender = _maxGasBudgetPerSender;
-        globalBucketBudgetCap = _globalBucketBudgetCap;
+        shardBudgetCap = _shardBudgetCap;
         minimumPoolReserve = _minimumPoolReserve;
         maxGasLimitPerTx = _maxGasLimitPerTx;
     }
@@ -105,9 +112,9 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
         usedCount[epoch][msg.sender] = newCount;
         usedGasBudget[epoch][msg.sender] = newBudget;
 
-        if (globalBucketBudgetCap != 0) {
-            uint256 bucket = uint256(uint160(msg.sender)) % NUM_BUCKETS;
-            bucketGasBudget[epoch][bucket] += worstWei;
+        if (shardBudgetCap != 0) {
+            uint256 shard = uint256(uint160(msg.sender)) % NUM_SHARDS;
+            shardGasBudget[epoch][shard] += worstWei;
         }
 
         emit Sponsored(msg.sender, ctx.nonce, worstWei, newCount, newBudget);
@@ -141,6 +148,7 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
             return (false, "GasLimitExceeded");
         }
         if (ctx.calls.length == 0) return (false, "NoCalls");
+        if (ctx.calls.length > MAX_CALLS) return (false, "TooManyCalls");
 
         for (uint256 i = 0; i < ctx.calls.length; i++) {
             bytes4 sel = ctx.calls[i].data.length >= 4
@@ -148,12 +156,6 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
                 : bytes4(0);
             if (!allowedTargets[ctx.calls[i].to][sel]) {
                 return (false, "TargetNotAllowed");
-            }
-        }
-
-        if (minimumPoolReserve != 0) {
-            if (registry.lockedBalanceOf(address(this)) < minimumPoolReserve) {
-                return (false, "PoolBelowReserve");
             }
         }
 
@@ -170,14 +172,30 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
             return (false, "GasBudgetExceeded");
         }
 
-        if (globalBucketBudgetCap != 0) {
-            uint256 bucket = uint256(uint160(msg.sender)) % NUM_BUCKETS;
-            if (bucketGasBudget[epoch][bucket] + worstWei > globalBucketBudgetCap) {
-                return (false, "GlobalBucketExceeded");
+        if (shardBudgetCap != 0) {
+            uint256 shard = uint256(uint160(msg.sender)) % NUM_SHARDS;
+            if (shardGasBudget[epoch][shard] + worstWei > shardBudgetCap) {
+                return (false, "ShardBudgetExceeded");
             }
         }
 
         return (true, "");
+    }
+
+    /**
+     * @notice Off-chain pool health signal (NOT used by willPay, which must make no external calls).
+     * @return healthy True if locked balance >= minimumPoolReserve and no withdrawal is pending.
+     * @return locked Locked balance of this contract in SponsorRegistry.
+     * @return pendingWithdraw Amount currently exiting (non-zero means sponsorship is stopped).
+     */
+    function poolStatus()
+        external
+        view
+        returns (bool healthy, uint256 locked, uint256 pendingWithdraw)
+    {
+        locked = registry.lockedBalanceOf(address(this));
+        (pendingWithdraw, ) = registry.withdrawalOf(address(this));
+        healthy = locked >= minimumPoolReserve && pendingWithdraw == 0;
     }
 
     // -------------------------------------------------------------------------
@@ -197,19 +215,19 @@ contract GasGuardPolicy is ISponsor, Ownable2Step, ReentrancyGuard {
     function setQuotaConfig(
         uint64 _maxCountPerSender,
         uint256 _maxGasBudgetPerSender,
-        uint256 _globalBucketBudgetCap,
+        uint256 _shardBudgetCap,
         uint256 _minimumPoolReserve,
         uint64 _maxGasLimitPerTx
     ) external onlyOwner {
         maxCountPerSender = _maxCountPerSender;
         maxGasBudgetPerSender = _maxGasBudgetPerSender;
-        globalBucketBudgetCap = _globalBucketBudgetCap;
+        shardBudgetCap = _shardBudgetCap;
         minimumPoolReserve = _minimumPoolReserve;
         maxGasLimitPerTx = _maxGasLimitPerTx;
         emit QuotaConfigUpdated(
             _maxCountPerSender,
             _maxGasBudgetPerSender,
-            _globalBucketBudgetCap,
+            _shardBudgetCap,
             _minimumPoolReserve,
             _maxGasLimitPerTx
         );

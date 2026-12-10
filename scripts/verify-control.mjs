@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { ethers } from "ethers";
+import { mergeEvidence, receiptForensics } from "./evidence.mjs";
 import {
   CHAIN_ID,
   CHALLENGE_SPONSOR,
@@ -71,6 +72,20 @@ async function main() {
   console.log("Account B balance before:", ethers.formatEther(balBefore), "PROS");
   console.log("Account B balance after :", ethers.formatEther(balAfter), "PROS");
   console.log("Account B gas paid      :", ethers.formatEther(balBefore - balAfter), "PROS");
+
+  const file = mergeEvidence("controlB", {
+    account: walletB.address,
+    sponsor: CHALLENGE_SPONSOR,
+    target: REFERENCE_APP,
+    preflightWillPay: willPayOk,
+    txHash: sentHash,
+    explorer: `${EXPLORER_TX_BASE}${sentHash}`,
+    balanceBeforeWei: balBefore.toString(),
+    balanceAfterWei: balAfter.toString(),
+    senderGasPaidWei: (balBefore - balAfter).toString(),
+    ...receiptForensics(receipt, CHALLENGE_SPONSOR),
+  });
+  console.log("Wrote", file, "(key: controlB)");
 }
 
 main().catch((err) => {

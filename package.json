@@ -7,9 +7,10 @@
     "test": "npx hardhat test",
     "coverage": "npx hardhat coverage",
     "deploy": "npx hardhat run scripts/deploy.js --network atlantic",
+    "verify:preflight": "node scripts/verify-preflight.mjs",
     "verify:control": "node scripts/verify-control.mjs",
     "verify:boundaries": "node scripts/verify-boundaries.mjs",
-    "proof": "node scripts/generate-proof.mjs"
+    "verify:all": "npm run verify:preflight && npm run verify:control && npm run verify:boundaries"
   },
   "keywords": [
     "pharos",

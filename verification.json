@@ -3,21 +3,157 @@
     "account": "0x3D58d4900BA624e1De47A22E66171f06B8B5a16b",
     "remainingBudgetWei": "0",
     "preflightWillPay": false,
-    "txHash": "0xef81a7bfa1a3e81d321b763de6d729993aade59f180f96294d9e90c3b003e189",
-    "explorer": "https://atlantic.pharosscan.xyz/tx/0xef81a7bfa1a3e81d321b763de6d729993aade59f180f96294d9e90c3b003e189",
+    "txHash": "0x514c94ebc7568ad129bc6262666d5f48ce6e238c64ceebd6bcc57880821c8361",
+    "explorer": "https://atlantic.pharosscan.xyz/tx/0x514c94ebc7568ad129bc6262666d5f48ce6e238c64ceebd6bcc57880821c8361",
     "receiptStatus": 0,
-    "senderGasPaidWei": "28612000000000"
+    "senderGasPaidWei": "28612000000000",
+    "receiptType": 83,
+    "blockNumber": 34311206,
+    "gasUsed": "28612",
+    "totalLogs": 0,
+    "sponsorLogCount": 0,
+    "sponsorLogTopic0s": [],
+    "classification": "sponsor DECLINED: no sponsor log + budget unchanged + sender paid gas (status 0x0)"
   },
   "boundary2_approvedTargetRevert": {
     "account": "0xc3D5B3C240637E604bfABCa55fbe385ecB569C42",
-    "blockBefore": 34309327,
-    "blockAfter": 34309336,
-    "remainingBudgetBeforeWei": "20000000000000000",
-    "remainingBudgetAfterWei": "18800000000000000",
+    "blockBefore": 34311214,
+    "blockAfter": 34311224,
+    "remainingBudgetBeforeWei": "18800000000000000",
+    "remainingBudgetAfterWei": "17600000000000000",
     "preflightWillPay": true,
-    "txHash": "0x18b9c15e8582d22d6e14c1efef1462fbcc21a67ac3fcd27dcae70a0c1df00683",
-    "explorer": "https://atlantic.pharosscan.xyz/tx/0x18b9c15e8582d22d6e14c1efef1462fbcc21a67ac3fcd27dcae70a0c1df00683",
+    "txHash": "0xd79277e732d0dd2a6fbeae505f1efb93732a5de59b48391132c46a04e1946759",
+    "explorer": "https://atlantic.pharosscan.xyz/tx/0xd79277e732d0dd2a6fbeae505f1efb93732a5de59b48391132c46a04e1946759",
     "receiptStatus": 0,
-    "senderGasPaidWei": "0"
+    "senderGasPaidWei": "0",
+    "receiptType": 83,
+    "blockNumber": 34311217,
+    "gasUsed": "34233",
+    "totalLogs": 1,
+    "sponsorLogCount": 1,
+    "sponsorLogTopic0s": [
+      "0x4efe7c07b1c032b2c32c584cfba83ea44201aebdfc312825258a9961cceba599"
+    ],
+    "classification": "sponsor APPROVED, target reverted: sponsor log present + budget reduced + sender paid 0"
+  },
+  "preflightBoundaries": {
+    "config": {
+      "policy": "0x8331E2021FE1E70855A6B58cb0804F45260ad312",
+      "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+      "epoch": "0",
+      "maxGasLimitPerTx": "300000",
+      "maxGasBudgetPerSender": "10000000000000000",
+      "maxCountPerSender": "5",
+      "senderUsedCount": "0",
+      "senderUsedGasBudgetWei": "0",
+      "paused": false,
+      "senderBlocked": false
+    },
+    "results": [
+      {
+        "label": "gasLimit == cap",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "300000",
+          "maxFeePerGas": "1",
+          "worstWei": "300000",
+          "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": true,
+        "reason": "",
+        "block": 34311180
+      },
+      {
+        "label": "gasLimit == cap + 1",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "300001",
+          "maxFeePerGas": "1",
+          "worstWei": "300001",
+          "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": false,
+        "reason": "GasLimitExceeded",
+        "block": 34311181
+      },
+      {
+        "label": "worstWei == remaining budget",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "1",
+          "maxFeePerGas": "10000000000000000",
+          "worstWei": "10000000000000000",
+          "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": true,
+        "reason": "",
+        "block": 34311182
+      },
+      {
+        "label": "worstWei == remaining + 1",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "1",
+          "maxFeePerGas": "10000000000000001",
+          "worstWei": "10000000000000001",
+          "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": false,
+        "reason": "GasBudgetExceeded",
+        "block": 34311183
+      },
+      {
+        "label": "allowlisted target+selector",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "1",
+          "maxFeePerGas": "1",
+          "worstWei": "1",
+          "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": true,
+        "reason": "",
+        "block": 34311184
+      },
+      {
+        "label": "unknown target",
+        "inputs": {
+          "sender": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+          "gasLimit": "1",
+          "maxFeePerGas": "1",
+          "worstWei": "1",
+          "to": "0x000000000000000000000000000000000000dEaD",
+          "selector": "0xa444f5e9"
+        },
+        "allowed": false,
+        "reason": "TargetNotAllowed",
+        "block": 34311185
+      }
+    ]
+  },
+  "controlB": {
+    "account": "0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61",
+    "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+    "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+    "preflightWillPay": true,
+    "txHash": "0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f",
+    "explorer": "https://atlantic.pharosscan.xyz/tx/0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f",
+    "balanceBeforeWei": "19979000000000000",
+    "balanceAfterWei": "19979000000000000",
+    "senderGasPaidWei": "0",
+    "receiptType": 83,
+    "receiptStatus": 1,
+    "blockNumber": 34311194,
+    "gasUsed": "34266",
+    "totalLogs": 1,
+    "sponsorLogCount": 1,
+    "sponsorLogTopic0s": [
+      "0x4efe7c07b1c032b2c32c584cfba83ea44201aebdfc312825258a9961cceba599"
+    ]
   }
 }

@@ -6,7 +6,7 @@ describe("GasGuardPolicy", function () {
   const SELECTOR_RUN = "0xa1b2c3d4";
   const MAX_COUNT = 2n;
   const MAX_GAS_BUDGET = ethers.parseEther("0.01"); // 0.01 PROS
-  const GLOBAL_BUCKET_CAP = ethers.parseEther("0.015");
+  const SHARD_CAP = ethers.parseEther("0.015");
   const MIN_RESERVE = ethers.parseEther("1");
   const MAX_GAS_LIMIT = 200000n;
 
@@ -44,7 +44,7 @@ describe("GasGuardPolicy", function () {
       await registry.getAddress(),
       MAX_COUNT,
       MAX_GAS_BUDGET,
-      GLOBAL_BUCKET_CAP,
+      SHARD_CAP,
       MIN_RESERVE,
       MAX_GAS_LIMIT
     );
@@ -113,22 +113,40 @@ describe("GasGuardPolicy", function () {
     expect(await policy.connect(userB).willPay.staticCall(ctx)).to.equal(true);
   });
 
-  it("enforces global bucket cap", async function () {
+  it("enforces per-shard budget cap", async function () {
     await policy.setQuotaConfig(0n, 0n, ethers.parseEther("0.0005"), MIN_RESERVE, MAX_GAS_LIMIT);
     const ctx = makeCtx(userB.address);
     await policy.connect(userB).willPay(ctx);
 
     const [allowed, reason] = await policy.connect(userB).previewWillPay(ctx);
     expect(allowed).to.equal(false);
-    expect(reason).to.equal("GlobalBucketExceeded");
+    expect(reason).to.equal("ShardBudgetExceeded");
   });
 
-  it("enforces minimum pool reserve", async function () {
-    await policy.setQuotaConfig(MAX_COUNT, MAX_GAS_BUDGET, GLOBAL_BUCKET_CAP, ethers.parseEther("5"), MAX_GAS_LIMIT);
+  it("does not depend on pool reserve inside willPay (no external call)", async function () {
+    // Reserve floor is an off-chain signal only: even with an unreachable floor, willPay still approves.
+    await policy.setQuotaConfig(MAX_COUNT, MAX_GAS_BUDGET, SHARD_CAP, ethers.parseEther("5"), MAX_GAS_LIMIT);
     const ctx = makeCtx(userB.address);
     const [allowed, reason] = await policy.connect(userB).previewWillPay(ctx);
-    expect(allowed).to.equal(false);
-    expect(reason).to.equal("PoolBelowReserve");
+    expect(allowed).to.equal(true);
+    expect(reason).to.equal("");
+  });
+
+  it("poolStatus reports reserve health and pending withdrawals", async function () {
+    let [healthy, locked, pending] = await policy.poolStatus();
+    expect(healthy).to.equal(true); // 2 PROS locked >= 1 PROS floor
+    expect(locked).to.equal(ethers.parseEther("2"));
+    expect(pending).to.equal(0n);
+
+    await policy.setQuotaConfig(MAX_COUNT, MAX_GAS_BUDGET, SHARD_CAP, ethers.parseEther("5"), MAX_GAS_LIMIT);
+    [healthy] = await policy.poolStatus();
+    expect(healthy).to.equal(false); // below floor
+
+    await policy.setQuotaConfig(MAX_COUNT, MAX_GAS_BUDGET, SHARD_CAP, MIN_RESERVE, MAX_GAS_LIMIT);
+    await policy.requestRegistryWithdraw(ethers.parseEther("2"));
+    [healthy, locked, pending] = await policy.poolStatus();
+    expect(healthy).to.equal(false); // exiting
+    expect(pending).to.equal(ethers.parseEther("2"));
   });
 
   it("enforces target and selector allowlist", async function () {
@@ -166,6 +184,53 @@ describe("GasGuardPolicy", function () {
 
     const overGas = makeCtx(userB.address, { gasLimit: MAX_GAS_LIMIT + 1n });
     expect((await policy.connect(userB).previewWillPay(overGas))[1]).to.equal("GasLimitExceeded");
+  });
+
+  it("enforces exact gasLimit cap: cap passes, cap+1 fails", async function () {
+    const atCap = makeCtx(userB.address, { gasLimit: MAX_GAS_LIMIT, maxFeePerGas: 1n });
+    expect((await policy.connect(userB).previewWillPay(atCap))[0]).to.equal(true);
+    const overCap = makeCtx(userB.address, { gasLimit: MAX_GAS_LIMIT + 1n, maxFeePerGas: 1n });
+    expect((await policy.connect(userB).previewWillPay(overCap))[1]).to.equal("GasLimitExceeded");
+  });
+
+  it("enforces exact single-tx gas budget: budget passes, budget+1 fails", async function () {
+    // worstWei == MAX_GAS_BUDGET exactly (100000 * 100 gwei = 0.01 PROS)
+    const exact = makeCtx(userB.address, { gasLimit: 100000n, maxFeePerGas: ethers.parseUnits("100", "gwei") });
+    expect((await policy.connect(userB).previewWillPay(exact))[0]).to.equal(true);
+    const plusOne = makeCtx(userB.address, { gasLimit: 100000n, maxFeePerGas: ethers.parseUnits("100", "gwei") + 1n });
+    expect((await policy.connect(userB).previewWillPay(plusOne))[1]).to.equal("GasBudgetExceeded");
+  });
+
+  it("declines a multi-call tx if any call is not allowlisted, and bounds call count", async function () {
+    const good = { to: target.address, value: 0n, data: SELECTOR_RUN + "00".repeat(32) };
+    const bad = { to: other.address, value: 0n, data: SELECTOR_RUN };
+
+    const mixed = makeCtx(userB.address, { calls: [good, bad] });
+    expect((await policy.connect(userB).previewWillPay(mixed))[1]).to.equal("TargetNotAllowed");
+
+    const allGood = makeCtx(userB.address, { calls: [good, good] });
+    expect((await policy.connect(userB).previewWillPay(allGood))[0]).to.equal(true);
+
+    const atMax = makeCtx(userB.address, { calls: Array(8).fill(good) });
+    expect((await policy.connect(userB).previewWillPay(atMax))[0]).to.equal(true);
+    const overMax = makeCtx(userB.address, { calls: Array(9).fill(good) });
+    expect((await policy.connect(userB).previewWillPay(overMax))[1]).to.equal("TooManyCalls");
+    expect(await policy.connect(userB).willPay.staticCall(overMax)).to.equal(false);
+  });
+
+  it("returns false (never reverts) for an empty call list", async function () {
+    const ctx = makeCtx(userB.address, { calls: [] });
+    expect(await policy.connect(userB).willPay.staticCall(ctx)).to.equal(false);
+    expect((await policy.connect(userB).previewWillPay(ctx))[1]).to.equal("NoCalls");
+  });
+
+  it("keeps per-sender quotas independent", async function () {
+    const ctxB = makeCtx(userB.address);
+    const ctxC = makeCtx(userC.address);
+    await policy.connect(userB).willPay(ctxB);
+    await policy.connect(userB).willPay(ctxB);
+    expect(await policy.connect(userB).willPay.staticCall(ctxB)).to.equal(false);
+    expect(await policy.connect(userC).willPay.staticCall(ctxC)).to.equal(true);
   });
 
   it("enforces Ownable2Step and admin-only functions", async function () {

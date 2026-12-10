@@ -1,6 +1,6 @@
 import "dotenv/config";
-import fs from "node:fs";
 import { ethers } from "ethers";
+import { mergeEvidence, receiptForensics } from "./evidence.mjs";
 import {
   CHAIN_ID,
   CHALLENGE_SPONSOR,
@@ -75,6 +75,9 @@ async function main() {
     explorer: `${EXPLORER_TX_BASE}${cHash}`,
     receiptStatus: cReceipt.status,
     senderGasPaidWei: (cBalBefore - cBalAfter).toString(),
+    ...receiptForensics(cReceipt, CHALLENGE_SPONSOR),
+    classification:
+      "sponsor DECLINED: no sponsor log + budget unchanged + sender paid gas (status 0x0)",
   };
 
   // Boundary 2: Account A calls ReferenceApp.run(0) -> willPay approves, target reverts, quota still spent
@@ -120,10 +123,13 @@ async function main() {
     explorer: `${EXPLORER_TX_BASE}${aHash}`,
     receiptStatus: aReceipt.status,
     senderGasPaidWei: (aBalBefore - aBalAfter).toString(),
+    ...receiptForensics(aReceipt, CHALLENGE_SPONSOR),
+    classification:
+      "sponsor APPROVED, target reverted: sponsor log present + budget reduced + sender paid 0",
   };
 
-  fs.writeFileSync("verification.json", JSON.stringify(results, null, 2));
-  console.log("\nWrote verification.json");
+  for (const [k, v] of Object.entries(results)) mergeEvidence(k, v);
+  console.log("\nMerged boundary evidence into verification.json");
 }
 
 main().catch((err) => {

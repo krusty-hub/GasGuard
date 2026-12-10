@@ -128,3 +128,19 @@
   - **Account A**: `0.02 PROS` budget on `ChallengeSponsor` — used for experiments, tampering, reverts, and edge cases.
   - **Account B**: `0.01 PROS` budget on `ChallengeSponsor` — clean success control transaction.
   - **Account C**: `0 PROS` budget on `ChallengeSponsor` — rejection checks (same call that succeeds for B is declined for C).
+
+---
+
+## 8. Submission Evidence Rules (Starter Kit README)
+
+Source: [starter kit README](https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit) and
+[`docs/SPONSOR_POLICY_NOTES.md`](https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit/blob/main/docs/SPONSOR_POLICY_NOTES.md).
+
+- Required: Account B clean control tx **plus at least 2 boundaries**. B's control does not count as a boundary.
+- **At least one boundary needs on-chain evidence**: a receipt, or `ChallengeSponsor.remainingBudgetWei` readings at stated block heights before and after. The other may be a **reproducible preflight decision** (inputs, decision, reason).
+- Boundaries should be relevant to what you built and may run against `ChallengeSponsor` **or your own sponsor**.
+- Fee attribution must come from the receipt (`type 0x53`, `gasUsed * effectiveGasPrice`, sender balance delta, payer logs). Shared `SponsorRegistry` balance deltas alone are **not** valid proof.
+- An unchanged copy of a reference sponsor is an example, not a submission.
+- `willPay` must be deterministic and must not make external calls; avoid shared global write slots.
+- A self-deployed payer needs a locked registry balance above the water level (about 200 PROS at a 10 gwei cap). Funding is requested from the organizer with a public source repo; until then, test locally and meet the on-chain requirement against `ChallengeSponsor`.
+- Public RPC is limited to 500 req / 5 min; use a ZAN or Alchemy URL.
