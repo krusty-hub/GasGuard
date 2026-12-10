@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+artifacts/
+cache/
+broadcast/
+out/
+coverage/
+lcov-report/
+typechain-types/

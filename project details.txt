@@ -1,0 +1,47 @@
+Build Gasless on Pharos: Developer Challenge
+Build gasless experiences. Protect sponsor quotas. Create something other developers can use.
+Pharos invites developers to build reusable sponsorship modules, tools and applications on Pharos Atlantic Testnet, with 1,500 PROS for the best five submissions.
+Explore how native sponsored transactions work, solve a practical engineering problem and demonstrate your solution with reproducible tests and confirmed on-chain evidence.
+Whether you’re experimenting with sponsorship for the first time or already building on Pharos, you can join solo or as a team.
+1. Campaign Overview and Timeline
+Detail
+Information
+Network
+Pharos Atlantic Testnet
+Campaign technical baseline
+v18.0
+Chain ID
+688689
+Testnet gas token
+PHRS
+Campaign dates
+07/12/26 to 17/12/26
+Reward pool
+1,500 PROS across the top five submissions
+Registration and submission
+Registration Form: https://forms.gle/7hU3vY5B9r3NMEKi7
+Submission Form:
+https://forms.gle/MZh3wVj4VYKg8qb36
+Campaign Timeline Breakdown
+The challenge will follow a planned 10-day schedule, covering onboarding, building, verification and review.
+Window
+Stage
+What participants can expect
+Days 1–2
+Launch and warmup
+Access the Quickstart, sponsor contracts and challenge rules. Complete the warmup and receive your pre-activated A/B/C accounts after registration.
+Days 3–7
+Build and test
+Develop your chosen solution, run boundary checks and receive technical support. A rolling FAQ will address setup issues, sponsorship behavior and fee attribution.
+Days 8–9
+Submission cutoff and independent review
+Submissions close at the published deadline. Reviewers reproduce entries using fresh accounts and verify the required boundary evidence and Account B control transaction.
+Day 10
+Results, feedback and contributions
+Receive review outcomes and technical feedback. Accepted builders receive recognition, and approved contributions are merged into the Pharos examples repository with their authors’ permission.
+2. Activate Once, Run Gasless After
+Pharos native sponsorship allows a contract to cover transaction fees according to programmable rules while preserving the original sender’s identity through msg.sender.
+For this challenge, your address must be activated once on-chain before sending sponsored transactions. After activation, eligible transactions can have their gas fees covered by a sponsor contract.
+You’ll work with native sponsored transactions of type 0x53 and the 8-field PaymentContext interface 
+Understand the fee rules before testing:
+An approved sponsored transaction can have its gas covered by the sponsor.
