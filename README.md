@@ -43,12 +43,20 @@ npm test                 # 16 unit tests, no network needed
 npm run coverage
 ```
 
-### Deploy and verify
+### Reproduce the evidence (reviewers: start here)
+
+The submitted deployment (`0x8331E2021FE1E70855A6B58cb0804F45260ad312`) is pre-set in `.env.example`, so
+no deployment is needed. Add your own A/B/C keys and run:
+
+```bash
+npm run verify:all             # preflight + control + boundaries, merged into verification.json
+```
+
+### Deploy your own copy
 
 ```bash
 npm run deploy                 # deploys GasGuardPolicy, allowlists ReferenceApp.run(uint256)
-# add GASGUARD_POLICY_ADDRESS=<printed address> to .env, then verify the source on pharosscan
-npm run verify:all             # preflight + control + boundaries, merged into verification.json
+# put the printed address in .env as GASGUARD_POLICY_ADDRESS, then verify the source on pharosscan
 ```
 
 | Script | Network effect | What it proves |
@@ -56,6 +64,7 @@ npm run verify:all             # preflight + control + boundaries, merged into v
 | `npm run verify:preflight` | `eth_call` only, no gas | Exact-edge boundaries on **your deployed policy**: gasLimit cap, per-tx gas budget, allowlist |
 | `npm run verify:control` | 1 sponsored `0x53` tx | Account B control: succeeds, B's balance unchanged |
 | `npm run verify:boundaries` | 2 `0x53` txs | On-chain: zero-budget decline (C) and approved-target-revert quota burn (A) on `ChallengeSponsor` |
+| `npm run verify:live` | `0x53` txs paid by `GasGuardPolicy` | Account B control, then Account A sponsored txs until the policy's quota binds, then one declined tx (`LIVE_STEP=control\|boundary\|all`) |
 
 All scripts take accounts and addresses from `.env`, so reviewers can rerun them with fresh accounts.
 `verification.json` is merged (never overwritten) by each script.
@@ -73,14 +82,25 @@ See [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md) for hashes and links.
 
 ## Running `GasGuardPolicy` as the live payer
 
-A self-deployed sponsor must lock PROS in `SponsorRegistry` above the protocol water level (roughly
-200 PROS at a 10 gwei cap). Use `setRegistryMaxGasPrice` then `lockToRegistry`, and check `poolStatus()`.
-Until the policy is funded, the on-chain evidence runs against the public `ChallengeSponsor`
-and the policy's own behaviour is shown by unit tests and `verify:preflight`.
+The submitted policy is funded: the challenge organizers locked 205 PROS for it in `SponsorRegistry` at a 10 gwei
+gas-price cap. `npm run verify:live` sends real type `0x53` transactions with the policy as payer, reads
+`usedCount` before and after each one, and records the receipts (including `Sponsored` logs from the policy) in
+`verification.json` under `liveControlB` and `liveQuotaBoundaryA`. It estimates gas with the policy's own
+`maxGasLimitPerTx` as the ceiling, because the policy's `willPay` is heavier than the reference sponsor's.
 
-## Known limitations
+To run your own copy as a payer: `setRegistryMaxGasPrice`, fund the lock (`lockToRegistry` or the registry's
+`lockFor`), check `poolStatus()`, then run the live script. Exit with `requestRegistryWithdraw(<full locked amount>)`,
+wait for the registry delay, then `claimRegistryWithdraw()` and `withdrawETH(...)`.
 
-- Quotas are cumulative per epoch (owner calls `advanceEpoch()`), not a rolling time window, to keep `willPay` deterministic.
-- A preview that approves is not a guarantee; another transaction in the same block can consume a tight budget first.
-- The owner is a single key (`Ownable2Step`); production sponsors should use a multisig.
-- Pool-reserve enforcement is off-chain (`poolStatus()`), by design.
+## Design constraints and known limitations
+
+- **Epoch quotas, not rolling windows (by design).** Atlantic requires `willPay` to be deterministic, so it cannot read
+  `block.timestamp` or `block.number`. Quotas are cumulative per epoch; the owner calls `advanceEpoch()` (for example
+  from a daily job) to reset every sender in O(1).
+- **Previews are advisory.** A preview that approves is not a guarantee: another transaction in the same block can
+  consume a tight budget first. Treat `previewWillPay` as a pre-check, not a promise.
+- **Single owner key.** The owner uses `Ownable2Step`; the testnet deployment runs with an EOA owner. Production
+  sponsors should hand ownership to a multisig (the two-step transfer makes this safe).
+- **Pool reserve is monitored, not enforced, on-chain.** Reading `SponsorRegistry` inside `willPay` is an external
+  call, which the Atlantic policy notes forbid. `poolStatus()` exposes the signal for preflight and monitoring, and
+  `setPaused(true)` is the on-chain kill switch.

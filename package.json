@@ -10,7 +10,8 @@
     "verify:preflight": "node scripts/verify-preflight.mjs",
     "verify:control": "node scripts/verify-control.mjs",
     "verify:boundaries": "node scripts/verify-boundaries.mjs",
-    "verify:all": "npm run verify:preflight && npm run verify:control && npm run verify:boundaries"
+    "verify:all": "npm run verify:preflight && npm run verify:control && npm run verify:boundaries",
+    "verify:live": "node scripts/verify-live-policy.mjs"
   },
   "keywords": [
     "pharos",

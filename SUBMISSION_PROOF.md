@@ -8,7 +8,7 @@
 |---|---|---|
 | `GasGuardPolicy` | `0x8331E2021FE1E70855A6B58cb0804F45260ad312` | https://atlantic.pharosscan.xyz/address/0x8331E2021FE1E70855A6B58cb0804F45260ad312 |
 
-- **SponsorRegistry Lock TX (205.0 PROS)**: `0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4` (block `34574553`) — https://atlantic.pharosscan.xyz/tx/0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4
+- **SponsorRegistry lock by the challenge organizers (205.0 PROS, gas-price cap 10 gwei)**: `0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4` (block `34574553`) — https://atlantic.pharosscan.xyz/tx/0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4
 
 > Previous deployment `0x619A134D0e659203445B72878FBeAAbFaF2a16A4` used the earlier policy that read
 > `SponsorRegistry` inside `willPay`. It is superseded by the redeployed contract above.
@@ -16,11 +16,32 @@
 ## Account B Address
 `0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61`
 
-## Control Transaction (Account B — Sponsored by `GasGuardPolicy`)
-- **Sponsor**: `GasGuardPolicy` `0x8331E2021FE1E70855A6B58cb0804F45260ad312`
+## Live `GasGuardPolicy` Payer Proof (Own Contract)
+Reproduced via `npm run verify:live` (`scripts/verify-live-policy.mjs`) against funded `GasGuardPolicy` (`0x8331E2021FE1E70855A6B58cb0804F45260ad312`). Stored in `verification.json` under `liveControlB` and `liveQuotaBoundaryA`.
+
+### Live Control Transaction (Account B, payer = `GasGuardPolicy`)
+- **Sponsor**: `GasGuardPolicy` `0x8331E2021FE1E70855A6B58cb0804F45260ad312` -> `ReferenceApp.run(1)`
+- **TX Hash**: `0xcb682865d4208e824b5120ec97b81b7fa7222463f7f93bae33b0e0e3244467b4`
+- **Explorer**: https://atlantic.pharosscan.xyz/tx/0xcb682865d4208e824b5120ec97b81b7fa7222463f7f93bae33b0e0e3244467b4
+- **Result**: `status = 0x1`, Account B paid `0.0 PROS`, `GasGuardPolicy` emitted 1 `Sponsored` log, and `usedCount(epoch=0, B)` incremented `0 -> 1`.
+
+### Live Boundary (on-chain, Account A): `maxCountPerSender = 5` Exact-Limit & Decline
+- **Approved TXs (1–5, `usedCount`: `0 -> 5`, Account A paid `0` PROS)**:
+  1. `0xf0f3b914087bebb5d6a00c81d498314bd32faf90f73c42751778d97f42d4e042`
+  2. `0xd6c82f86ad98f8e07ecaf262d57fddbcee5806e1bfb3126ed346171432620e7d`
+  3. `0x7d3f347cd06b1cf41652e8ec279d0d04e452fd40a2867c81a34d43062f8de1d8`
+  4. `0xec8e1b3e72e562792a9c58c4dba133b4b5441854ec74ef869c739831843b353a`
+  5. `0x5dbee181ed3623a5bf12a3591aead54c235f547f2aed1420c3c67747fd954b34` (exact limit 5/5 — https://atlantic.pharosscan.xyz/tx/0x5dbee181ed3623a5bf12a3591aead54c235f547f2aed1420c3c67747fd954b34)
+- **Declined TX (6th, `CountQuotaExceeded`)**:
+  - **TX Hash**: `0x8c1fad332dfa9b4372460e987d8b6062d28565932d672b4dd8a0e16e2c90e937`
+  - **Explorer**: https://atlantic.pharosscan.xyz/tx/0x8c1fad332dfa9b4372460e987d8b6062d28565932d672b4dd8a0e16e2c90e937
+  - **Result**: `status = 0x0`, `preflight = DECLINE (CountQuotaExceeded)`, Account A paid gas.
+
+## Control Transaction (Account B — `ChallengeSponsor`)
+- **Sponsor**: `ChallengeSponsor` `0xfa219F1493D5ee63cEbC266327E40F0A299D431B` -> `ReferenceApp.run(1)`
 - **TX Hash**: `0xf05951adfdbf063cecd7f0421fbe74e945abec74b16aa5a5ad37f1abc8c6621e`
 - **Explorer**: https://atlantic.pharosscan.xyz/tx/0xf05951adfdbf063cecd7f0421fbe74e945abec74b16aa5a5ad37f1abc8c6621e
-- **Result**: `status = 0x1` (success). Account B balance `0.019979 PROS` before and after (`0` gas paid by B).
+- **Result**: receipt type `0x53`, `status = 0x1`, block `34613520`, gas used `34266`. Account B balance `0.019979 PROS` before and after, so B paid `0`. The receipt carries one `ChallengeSponsor` log (`QuotaReserved`).
 
 ## Boundary 1 (on-chain): Approved call whose target reverts still consumes quota (Account A)
 - **Sponsor**: `ChallengeSponsor` `0xfa219F1493D5ee63cEbC266327E40F0A299D431B`
