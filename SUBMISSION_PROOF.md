@@ -8,15 +8,18 @@
 |---|---|---|
 | `GasGuardPolicy` | `0x8331E2021FE1E70855A6B58cb0804F45260ad312` | https://atlantic.pharosscan.xyz/address/0x8331E2021FE1E70855A6B58cb0804F45260ad312 |
 
+- **SponsorRegistry Lock TX (205.0 PROS)**: `0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4` (block `34574553`) — https://atlantic.pharosscan.xyz/tx/0xd0a1c6ec7b64f86386a4f778c4c9648984b6cfa1b1b1becd707519ab227266a4
+
 > Previous deployment `0x619A134D0e659203445B72878FBeAAbFaF2a16A4` used the earlier policy that read
 > `SponsorRegistry` inside `willPay`. It is superseded by the redeployed contract above.
 
 ## Account B Address
 `0xdFCd69Ce9e19Ea799f3e33f8b602b72ABd335C61`
 
-## Control Transaction (Account B)
-- **TX Hash**: `0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f`
-- **Explorer**: https://atlantic.pharosscan.xyz/tx/0x1156356bd2e5100beff42a9216790a48baee745a241bcd5de53e0f524712de9f
+## Control Transaction (Account B — Sponsored by `GasGuardPolicy`)
+- **Sponsor**: `GasGuardPolicy` `0x8331E2021FE1E70855A6B58cb0804F45260ad312`
+- **TX Hash**: `0xf05951adfdbf063cecd7f0421fbe74e945abec74b16aa5a5ad37f1abc8c6621e`
+- **Explorer**: https://atlantic.pharosscan.xyz/tx/0xf05951adfdbf063cecd7f0421fbe74e945abec74b16aa5a5ad37f1abc8c6621e
 - **Result**: `status = 0x1` (success). Account B balance `0.019979 PROS` before and after (`0` gas paid by B).
 
 ## Boundary 1 (on-chain): Approved call whose target reverts still consumes quota (Account A)
