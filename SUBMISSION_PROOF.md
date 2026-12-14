@@ -23,10 +23,12 @@ Reproduced via `npm run verify:live` (`scripts/verify-live-policy.mjs`) against 
 - **Sponsor**: `GasGuardPolicy` `0x8331E2021FE1E70855A6B58cb0804F45260ad312` -> `ReferenceApp.run(1)`
 - **TX Hash**: `0xcb682865d4208e824b5120ec97b81b7fa7222463f7f93bae33b0e0e3244467b4`
 - **Explorer**: https://atlantic.pharosscan.xyz/tx/0xcb682865d4208e824b5120ec97b81b7fa7222463f7f93bae33b0e0e3244467b4
-- **Result**: `status = 0x1`, Account B paid `0.0 PROS`, `GasGuardPolicy` emitted 1 `Sponsored` log, and `usedCount(epoch=0, B)` incremented `0 -> 1`.
+- **Result**: receipt type `0x53`, `status = 0x1`, block `34615633`, gas used `115208`. Account B paid `0.0 PROS`, `GasGuardPolicy` emitted 1 `Sponsored` log (topic `0x1cfe666c9bec6e8e7fc1700c4d7dee26ec273fcb4f7d30eab1ea560009c1acb3`), and `usedCount(epoch=0, B)` incremented `0 -> 1`.
+- **Pool accounting check**: the policy's locked balance in `SponsorRegistry` was `205.000000000 PROS` before this tx and `204.999884792 PROS` after it. The difference, `115208000000000` wei, equals `gasUsed 115208 x 1 gwei`, so the registry charged the policy (not Account B) for exactly this transaction's gas.
 
 ### Live Boundary (on-chain, Account A): `maxCountPerSender = 5` Exact-Limit & Decline
-- **Approved TXs (1–5, `usedCount`: `0 -> 5`, Account A paid `0` PROS)**:
+- **Account A**: `0xc3D5B3C240637E604bfABCa55fbe385ecB569C42`, fresh on this policy (`usedCount = 0`, epoch `0`).
+- **Approved TXs (1–5, `usedCount`: `0 -> 5`, Account A paid `0` PROS, each with one `Sponsored` log; gas used `115208` for the first, `63908` for 2–5)**:
   1. `0xf0f3b914087bebb5d6a00c81d498314bd32faf90f73c42751778d97f42d4e042`
   2. `0xd6c82f86ad98f8e07ecaf262d57fddbcee5806e1bfb3126ed346171432620e7d`
   3. `0x7d3f347cd06b1cf41652e8ec279d0d04e452fd40a2867c81a34d43062f8de1d8`
@@ -35,7 +37,9 @@ Reproduced via `npm run verify:live` (`scripts/verify-live-policy.mjs`) against 
 - **Declined TX (6th, `CountQuotaExceeded`)**:
   - **TX Hash**: `0x8c1fad332dfa9b4372460e987d8b6062d28565932d672b4dd8a0e16e2c90e937`
   - **Explorer**: https://atlantic.pharosscan.xyz/tx/0x8c1fad332dfa9b4372460e987d8b6062d28565932d672b4dd8a0e16e2c90e937
-  - **Result**: `status = 0x0`, `preflight = DECLINE (CountQuotaExceeded)`, Account A paid gas.
+  - **Result**: block `34615728`, `status = 0x0`, `preflight = DECLINE (CountQuotaExceeded)`, no `Sponsored` log, `usedCount` unchanged at `5`. Account A paid `0.000040768 PROS` (`gasUsed 40768 x 1 gwei`), so the decline was charged to the sender, not the policy.
+  - **Note**: at this boundary the per-sender gas budget is also fully used (`5 x 0.002 = 0.01 PROS`, because each tx reserves `gasLimit 200000 x 10 gwei`). The policy reports `CountQuotaExceeded` because the count check runs before the budget check.
+  - **Gas note**: see "Gas notes for integrators" in the README for why `gasLimit` is 200,000.
 
 ## Control Transaction (Account B — `ChallengeSponsor`)
 - **Sponsor**: `ChallengeSponsor` `0xfa219F1493D5ee63cEbC266327E40F0A299D431B` -> `ReferenceApp.run(1)`

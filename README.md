@@ -92,6 +92,25 @@ To run your own copy as a payer: `setRegistryMaxGasPrice`, fund the lock (`lockT
 `lockFor`), check `poolStatus()`, then run the live script. Exit with `requestRegistryWithdraw(<full locked amount>)`,
 wait for the registry delay, then `claimRegistryWithdraw()` and `withdrawETH(...)`.
 
+## Gas notes for integrators
+
+`willPay` runs on the sender's transaction gas, and this policy's `willPay` writes three storage slots
+(`usedCount`, `usedGasBudget` and one shard slot), so it costs more than the reference sponsor. Measured on Atlantic:
+
+| Sponsored tx | `gasUsed` |
+|---|---|
+| First tx from a sender (cold slots) | `115208` |
+| Later txs from the same sender | `63908` |
+
+- `eth_estimateGas` with `payer` set returned about `94.7k` for the first control tx. The kit's default of
+  `estimate x 1.2` gave `113,647`, which is below `115,208`: that attempt ran out of gas (`gasUsed == gasLimit`,
+  tx `0x6ab488f2eb155d402b58b119120f3e9b7867202a084009b40538000a70953ed2`). The kit notes that a `willPay` that runs out
+  of gas looks like a decline on-chain.
+- `scripts/verify-live-policy.mjs` therefore uses `max(1.5 x estimate, 200,000)`, capped at `maxGasLimitPerTx` (`300,000`).
+- Because quota policies reserve `gasLimit x maxFeePerGas` up front, a `200,000` limit at 10 gwei reserves `0.002 PROS`
+  per tx, so five txs use the whole `0.01 PROS` per-sender budget. Integrators who want more txs per sender should
+  raise `maxGasBudgetPerSender` or lower their `gasLimit`.
+
 ## Design constraints and known limitations
 
 - **Epoch quotas, not rolling windows (by design).** Atlantic requires `willPay` to be deterministic, so it cannot read
